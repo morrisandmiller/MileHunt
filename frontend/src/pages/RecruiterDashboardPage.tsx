@@ -29,7 +29,7 @@ export function RecruiterDashboardPage() {
   );
 
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 pb-16 sm:px-8 animate-fade-up">
+    <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 pb-16 sm:px-8 animate-fade-up">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0E2239] px-3 py-1 text-xs font-semibold text-white">
@@ -115,25 +115,25 @@ export function RecruiterDashboardPage() {
         </label>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 lg:gap-5">
         {filteredCandidates.map((c) => {
           const shortlisted = shortlistedCandidateIds.includes(c.id);
           return (
             <div
               key={c.id}
-              className="mh-card mh-hover flex flex-col justify-between rounded-3xl p-5"
+              className="mh-card mh-hover flex h-full flex-col justify-between rounded-3xl p-5"
             >
               <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h3 className="font-display text-base font-bold text-[#0E2239]">
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <h3 className="truncate font-display text-base font-bold text-[#0E2239]">
                       {c.name}
                     </h3>
-                    <p className="text-xs font-medium text-slate-500">
+                    <p className="mt-0.5 line-clamp-2 text-xs font-medium text-slate-500">
                       {c.role}
                     </p>
                   </div>
-                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                  <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-emerald-700">
                     {c.notice}
                   </span>
                 </div>
@@ -156,7 +156,7 @@ export function RecruiterDashboardPage() {
                 <button
                   type="button"
                   onClick={() => toggleShortlistCandidate(c.id, c.name)}
-                  className={`flex-1 cursor-pointer rounded-xl py-2 text-xs font-semibold text-white transition ${
+                  className={`min-h-[38px] flex-1 cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold text-white transition ${
                     shortlisted
                       ? 'bg-emerald-600 hover:bg-emerald-700'
                       : 'bg-[#0E2239] hover:bg-[#13294B]'
@@ -167,7 +167,7 @@ export function RecruiterDashboardPage() {
                 <button
                   type="button"
                   onClick={() => showToast(`Contact copied for ${c.name}`)}
-                  className="cursor-pointer rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0E2239] hover:bg-[#F8FAFC]"
+                  className="min-h-[38px] shrink-0 cursor-pointer rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0E2239] hover:bg-[#F8FAFC]"
                 >
                   Contact
                 </button>
