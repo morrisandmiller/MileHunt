@@ -1,0 +1,94 @@
+import { useEffect } from 'react';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { ConfettiCanvas } from './components/common/ConfettiCanvas';
+import { ToastContainer } from './components/common/ToastContainer';
+import { CompareDock } from './components/jobs/CompareDock';
+import { CompareModal } from './components/jobs/CompareModal';
+import { JobDrawer } from './components/jobs/JobDrawer';
+import { Navbar } from './components/layout/Navbar';
+import { CommandPaletteModal } from './components/modals/CommandPaletteModal';
+import { PlansModal } from './components/modals/PlansModal';
+import { PostJobModal } from './components/modals/PostJobModal';
+import { StatsModal } from './components/modals/StatsModal';
+import { ApplicationsPage } from './pages/ApplicationsPage';
+import { HomePage } from './pages/HomePage';
+import { JobsPage } from './pages/JobsPage';
+import { RecruiterDashboardPage } from './pages/RecruiterDashboardPage';
+import { SavedJobsPage } from './pages/SavedJobsPage';
+import { useMileHuntStore } from './store/useMileHuntStore';
+
+function AppShell() {
+  const { pathname } = useLocation();
+  const closeJobDrawer = useMileHuntStore((s) => s.closeJobDrawer);
+  const closeStatsModal = useMileHuntStore((s) => s.closeStatsModal);
+  const setPlansModalOpen = useMileHuntStore((s) => s.setPlansModalOpen);
+  const setCompareModalOpen = useMileHuntStore((s) => s.setCompareModalOpen);
+  const setCommandPaletteOpen = useMileHuntStore((s) => s.setCommandPaletteOpen);
+  const setPostJobModalOpen = useMileHuntStore((s) => s.setPostJobModalOpen);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [pathname]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen(true);
+        return;
+      }
+      if (e.key === 'Escape') {
+        closeJobDrawer();
+        closeStatsModal();
+        setPlansModalOpen(false);
+        setCompareModalOpen(false);
+        setCommandPaletteOpen(false);
+        setPostJobModalOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [
+    closeJobDrawer,
+    closeStatsModal,
+    setPlansModalOpen,
+    setCompareModalOpen,
+    setCommandPaletteOpen,
+    setPostJobModalOpen,
+  ]);
+
+  return (
+    <div className="flex min-h-screen w-full flex-col">
+      <ConfettiCanvas />
+      <Navbar />
+
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/jobs" element={<JobsPage />} />
+        <Route path="/saved" element={<SavedJobsPage />} />
+        <Route path="/applications" element={<ApplicationsPage />} />
+        <Route path="/recruiter" element={<RecruiterDashboardPage />} />
+        <Route path="*" element={<HomePage />} />
+      </Routes>
+
+      <CompareDock />
+      <CompareModal />
+      <CommandPaletteModal />
+      <PostJobModal />
+      <JobDrawer />
+      <StatsModal />
+      <PlansModal />
+      <ToastContainer />
+    </div>
+  );
+}
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <AppShell />
+    </BrowserRouter>
+  );
+}
+
+export default App;
