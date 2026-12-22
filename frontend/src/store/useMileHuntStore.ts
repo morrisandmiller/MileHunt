@@ -4,7 +4,10 @@ import {
   INITIAL_SAVED_JOB_IDS,
   INITIAL_APPLICATIONS,
 } from '../data/jobs';
-import { INITIAL_SHORTLISTED_CANDIDATE_IDS } from '../data/candidates';
+import {
+  INITIAL_SHORTLISTED_CANDIDATE_IDS,
+  USER_SKILLS,
+} from '../data/candidates';
 import type {
   AppMode,
   ApplicationItem,
@@ -13,11 +16,66 @@ import type {
   SortOption,
   StatsModalKey,
   ToastMessage,
+  UserProfile,
 } from '../types';
 import { launchConfetti } from '../utils/confetti';
 
 const AUTH_STORAGE_KEY = 'milehunt_auth_user';
 const REGISTERED_USERS_KEY = 'milehunt_registered_users';
+const PROFILE_STORAGE_KEY = 'milehunt_user_profile';
+
+const DEFAULT_PROFILE: UserProfile = {
+  name: 'Aarav Sharma',
+  headline: 'Full Stack Developer · React, Node.js & TypeScript',
+  bio: 'Product-minded full stack developer with 2+ years building responsive B2B SaaS dashboards and UPI checkout experiences for Indian startups.',
+  location: 'Mumbai, Maharashtra',
+  phone: '+91 98765 43210',
+  skills: [...USER_SKILLS],
+  experience: [
+    {
+      id: 'exp-1',
+      role: 'Software Engineer',
+      company: 'KiteStack Technologies',
+      duration: '2024 – Present',
+      summary:
+        'Built React + TypeScript client portals and Node.js REST APIs serving 40,000+ monthly active users.',
+    },
+  ],
+  education: [
+    {
+      id: 'edu-1',
+      degree: 'B.Tech in Computer Engineering',
+      institution: 'VJTI Mumbai',
+      year: '2024',
+    },
+  ],
+  resumeName: 'Aarav_Sharma_Resume_2026.pdf',
+  resumeSize: '420 KB',
+  photoUrl: '',
+  links: {
+    github: 'https://github.com/aaravsharma',
+    linkedin: 'https://linkedin.com/in/aaravsharma',
+    portfolio: 'https://aaravsharma.dev',
+  },
+};
+
+function readStoredProfile(): UserProfile {
+  try {
+    const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
+    if (!raw) return DEFAULT_PROFILE;
+    const parsed = JSON.parse(raw) as Partial<UserProfile>;
+    return {
+      ...DEFAULT_PROFILE,
+      ...parsed,
+      links: {
+        ...DEFAULT_PROFILE.links,
+        ...(parsed.links ?? {}),
+      },
+    };
+  } catch {
+    return DEFAULT_PROFILE;
+  }
+}
 
 interface StoredUserRecord extends AuthUser {
   password: string;
@@ -79,6 +137,7 @@ interface MileHuntState {
   mode: AppMode;
   user: AuthUser | null;
   isAuthenticated: boolean;
+  profile: UserProfile;
 
   keyword: string;
   location: string;
@@ -112,6 +171,7 @@ interface MileHuntState {
   ) => Promise<AuthUser>;
   logout: () => void;
   resetPassword: (email: string) => Promise<void>;
+  updateProfile: (updates: Partial<UserProfile>) => void;
 
   setKeyword: (keyword: string) => void;
   setLocation: (location: string) => void;
@@ -145,11 +205,13 @@ interface MileHuntState {
 }
 
 const initialUser = readStoredAuthUser();
+const initialProfile = readStoredProfile();
 
 export const useMileHuntStore = create<MileHuntState>((set, get) => ({
   mode: initialUser?.role ?? 'seeker',
   user: initialUser,
   isAuthenticated: Boolean(initialUser),
+  profile: initialProfile,
 
   keyword: '',
   location: '',
@@ -311,6 +373,33 @@ export const useMileHuntStore = create<MileHuntState>((set, get) => ({
   resetPassword: async (email) => {
     await delay(600);
     get().showToast(`Password reset link sent to ${email.trim()}`);
+  },
+
+  updateProfile: (updates) => {
+    const current = get().profile;
+    const nextProfile: UserProfile = {
+      ...current,
+      ...updates,
+      links: {
+        ...current.links,
+        ...(updates.links ?? {}),
+      },
+    };
+    localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(nextProfile));
+
+    const currentUser = get().user;
+    if (currentUser && updates.name && updates.name.trim()) {
+      const updatedUser: AuthUser = {
+        ...currentUser,
+        name: updates.name.trim(),
+      };
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(updatedUser));
+      set({ profile: nextProfile, user: updatedUser });
+    } else {
+      set({ profile: nextProfile });
+    }
+
+    get().showToast('Profile updated successfully!');
   },
 
   setKeyword: (keyword) => set({ keyword }),

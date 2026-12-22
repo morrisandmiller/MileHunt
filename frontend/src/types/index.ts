@@ -10,7 +10,48 @@ export type AppRoute =
   | 'recruiter'
   | 'login'
   | 'register'
-  | 'forgot-password';
+  | 'forgot-password'
+  | 'profile'
+  | 'about'
+  | 'contact'
+  | 'privacy'
+  | 'terms'
+  | 'refund'
+  | 'not-found';
+
+export interface ExperienceItem {
+  id: string;
+  role: string;
+  company: string;
+  duration: string;
+  summary: string;
+}
+
+export interface EducationItem {
+  id: string;
+  degree: string;
+  institution: string;
+  year: string;
+}
+
+export interface UserProfile {
+  name: string;
+  headline: string;
+  bio: string;
+  location: string;
+  phone: string;
+  skills: string[];
+  experience: ExperienceItem[];
+  education: EducationItem[];
+  resumeName: string;
+  resumeSize: string;
+  photoUrl: string;
+  links: {
+    github: string;
+    linkedin: string;
+    portfolio: string;
+  };
+}
 
 export interface AuthUser {
   id: string;

@@ -173,7 +173,12 @@ export function Navbar() {
                 {user.role === 'recruiter' ? 'Recruiter' : 'Seeker'}
               </span>
 
-              <div className="flex items-center gap-2 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] py-1 pr-2.5 pl-1">
+              <button
+                type="button"
+                onClick={() => navigate('/profile')}
+                title="Edit your profile"
+                className="flex cursor-pointer items-center gap-2 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] py-1 pr-2.5 pl-1 transition hover:border-[#F25C19]"
+              >
                 <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0E2239] font-display text-[11px] font-extrabold text-white">
                   {getInitials(user.name)}
                 </div>
@@ -191,7 +196,7 @@ export function Navbar() {
                 >
                   {user.role === 'recruiter' ? 'Recruiter' : 'Seeker'}
                 </span>
-              </div>
+              </button>
 
               <button
                 type="button"
@@ -240,7 +245,14 @@ export function Navbar() {
         <div className="border-t border-[#E2E8F0] bg-white px-4 py-3 lg:hidden animate-fade-up">
           {isAuthenticated && user && (
             <div className="mb-3 flex items-center justify-between rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
-              <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  navigate('/profile');
+                  setMobileMenuOpen(false);
+                }}
+                className="flex cursor-pointer items-center gap-2.5 text-left"
+              >
                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0E2239] font-display text-xs font-extrabold text-white">
                   {getInitials(user.name)}
                 </div>
@@ -256,7 +268,7 @@ export function Navbar() {
                     {user.role === 'recruiter' ? 'Recruiter' : 'Seeker'}
                   </span>
                 </div>
-              </div>
+              </button>
               <button
                 type="button"
                 onClick={handleLogout}
