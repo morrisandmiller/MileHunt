@@ -11,14 +11,21 @@ import { PlansModal } from './components/modals/PlansModal';
 import { PostJobModal } from './components/modals/PostJobModal';
 import { StatsModal } from './components/modals/StatsModal';
 import { ApplicationsPage } from './pages/ApplicationsPage';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { HomePage } from './pages/HomePage';
 import { JobsPage } from './pages/JobsPage';
+import { LoginPage } from './pages/LoginPage';
 import { RecruiterDashboardPage } from './pages/RecruiterDashboardPage';
+import { RegisterPage } from './pages/RegisterPage';
 import { SavedJobsPage } from './pages/SavedJobsPage';
 import { useMileHuntStore } from './store/useMileHuntStore';
 
+const AUTH_ROUTES = ['/login', '/register', '/forgot-password'];
+
 function AppShell() {
   const { pathname } = useLocation();
+  const isAuthPage = AUTH_ROUTES.includes(pathname);
+
   const closeJobDrawer = useMileHuntStore((s) => s.closeJobDrawer);
   const closeStatsModal = useMileHuntStore((s) => s.closeStatsModal);
   const setPlansModalOpen = useMileHuntStore((s) => s.setPlansModalOpen);
@@ -60,7 +67,7 @@ function AppShell() {
   return (
     <div className="flex min-h-screen w-full flex-col">
       <ConfettiCanvas />
-      <Navbar />
+      {!isAuthPage && <Navbar />}
 
       <Routes>
         <Route path="/" element={<HomePage />} />
@@ -68,10 +75,13 @@ function AppShell() {
         <Route path="/saved" element={<SavedJobsPage />} />
         <Route path="/applications" element={<ApplicationsPage />} />
         <Route path="/recruiter" element={<RecruiterDashboardPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="*" element={<HomePage />} />
       </Routes>
 
-      <CompareDock />
+      {!isAuthPage && <CompareDock />}
       <CompareModal />
       <CommandPaletteModal />
       <PostJobModal />

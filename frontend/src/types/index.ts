@@ -2,6 +2,23 @@ export type AppMode = 'seeker' | 'recruiter';
 export type SortOption = 'newest' | 'salary-desc' | 'match-desc';
 export type WorkMode = 'Remote' | 'Hybrid' | 'On-site';
 
+export type AppRoute =
+  | 'home'
+  | 'jobs'
+  | 'saved'
+  | 'applications'
+  | 'recruiter'
+  | 'login'
+  | 'register'
+  | 'forgot-password';
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  role: AppMode;
+}
+
 export interface Job {
   id: number;
   title: string;

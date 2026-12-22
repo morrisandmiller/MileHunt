@@ -8,12 +8,48 @@ import { INITIAL_SHORTLISTED_CANDIDATE_IDS } from '../data/candidates';
 import type {
   AppMode,
   ApplicationItem,
+  AuthUser,
   Job,
   SortOption,
   StatsModalKey,
   ToastMessage,
 } from '../types';
 import { launchConfetti } from '../utils/confetti';
+
+const AUTH_STORAGE_KEY = 'milehunt_auth_user';
+const REGISTERED_USERS_KEY = 'milehunt_registered_users';
+
+interface StoredUserRecord extends AuthUser {
+  password: string;
+}
+
+function readStoredAuthUser(): AuthUser | null {
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AuthUser;
+    if (parsed && parsed.id && parsed.email && parsed.role) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function readRegisteredUsers(): StoredUserRecord[] {
+  try {
+    const raw = localStorage.getItem(REGISTERED_USERS_KEY);
+    if (!raw) return [];
+    return JSON.parse(raw) as StoredUserRecord[];
+  } catch {
+    return [];
+  }
+}
+
+function delay(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 interface PostJobPayload {
   title: string;
@@ -26,8 +62,24 @@ interface PostJobPayload {
   description: string;
 }
 
+interface LoginPayload {
+  email: string;
+  password: string;
+  rememberMe?: boolean;
+}
+
+interface RegisterPayload {
+  name: string;
+  email: string;
+  password: string;
+  role: AppMode;
+}
+
 interface MileHuntState {
   mode: AppMode;
+  user: AuthUser | null;
+  isAuthenticated: boolean;
+
   keyword: string;
   location: string;
   activeFilter: string;
@@ -52,6 +104,15 @@ interface MileHuntState {
   toast: ToastMessage | null;
 
   setMode: (mode: AppMode) => void;
+  login: (payload: LoginPayload) => Promise<AuthUser>;
+  register: (payload: RegisterPayload) => Promise<AuthUser>;
+  socialAuth: (
+    provider: 'google' | 'linkedin',
+    role?: AppMode
+  ) => Promise<AuthUser>;
+  logout: () => void;
+  resetPassword: (email: string) => Promise<void>;
+
   setKeyword: (keyword: string) => void;
   setLocation: (location: string) => void;
   setActiveFilter: (filter: string) => void;
@@ -83,8 +144,13 @@ interface MileHuntState {
   hideToast: () => void;
 }
 
+const initialUser = readStoredAuthUser();
+
 export const useMileHuntStore = create<MileHuntState>((set, get) => ({
-  mode: 'seeker',
+  mode: initialUser?.role ?? 'seeker',
+  user: initialUser,
+  isAuthenticated: Boolean(initialUser),
+
   keyword: '',
   location: '',
   activeFilter: 'All',
@@ -109,6 +175,144 @@ export const useMileHuntStore = create<MileHuntState>((set, get) => ({
   toast: null,
 
   setMode: (mode) => set({ mode }),
+
+  login: async ({ email, password }) => {
+    await delay(550);
+    const normalizedEmail = email.trim().toLowerCase();
+    const registered = readRegisteredUsers();
+    const matched = registered.find(
+      (u) => u.email.toLowerCase() === normalizedEmail
+    );
+
+    if (matched && matched.password !== password) {
+      throw new Error('Incorrect password. Please try again.');
+    }
+
+    let authUser: AuthUser;
+    if (matched) {
+      authUser = {
+        id: matched.id,
+        name: matched.name,
+        email: matched.email,
+        role: matched.role,
+      };
+    } else if (normalizedEmail === 'recruiter@milehunt.in') {
+      authUser = {
+        id: 'demo-recruiter',
+        name: 'Vikram Mehta',
+        email: normalizedEmail,
+        role: 'recruiter',
+      };
+    } else if (normalizedEmail === 'seeker@milehunt.in') {
+      authUser = {
+        id: 'demo-seeker',
+        name: 'Aarav Sharma',
+        email: normalizedEmail,
+        role: 'seeker',
+      };
+    } else {
+      const inferredRole: AppMode = normalizedEmail.includes('recruiter')
+        ? 'recruiter'
+        : 'seeker';
+      const rawName = normalizedEmail.split('@')[0].replace(/[._-]+/g, ' ');
+      const formattedName = rawName
+        .split(' ')
+        .filter(Boolean)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(' ');
+      authUser = {
+        id: `usr-${Date.now()}`,
+        name: formattedName || 'MileHunt Member',
+        email: normalizedEmail,
+        role: inferredRole,
+      };
+    }
+
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authUser));
+    set({
+      user: authUser,
+      isAuthenticated: true,
+      mode: authUser.role,
+    });
+    get().showToast(`Welcome back, ${authUser.name}!`);
+    return authUser;
+  },
+
+  register: async ({ name, email, password, role }) => {
+    await delay(650);
+    const normalizedEmail = email.trim().toLowerCase();
+    const existing = readRegisteredUsers();
+    if (existing.some((u) => u.email.toLowerCase() === normalizedEmail)) {
+      throw new Error('An account with this email already exists.');
+    }
+
+    const newRecord: StoredUserRecord = {
+      id: `usr-${Date.now()}`,
+      name: name.trim(),
+      email: normalizedEmail,
+      role,
+      password,
+    };
+
+    localStorage.setItem(
+      REGISTERED_USERS_KEY,
+      JSON.stringify([...existing, newRecord])
+    );
+
+    const authUser: AuthUser = {
+      id: newRecord.id,
+      name: newRecord.name,
+      email: newRecord.email,
+      role: newRecord.role,
+    };
+
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authUser));
+    set({
+      user: authUser,
+      isAuthenticated: true,
+      mode: authUser.role,
+    });
+    get().showToast(`Account created! Welcome to MileHunt, ${authUser.name}.`);
+    return authUser;
+  },
+
+  socialAuth: async (provider, role = 'seeker') => {
+    await delay(500);
+    const providerLabel = provider === 'google' ? 'Google' : 'LinkedIn';
+    const authUser: AuthUser = {
+      id: `social-${provider}-${Date.now()}`,
+      name: role === 'recruiter' ? 'Neha Kapoor' : 'Aarav Sharma',
+      email:
+        role === 'recruiter'
+          ? `recruiter.${provider}@milehunt.in`
+          : `aarav.${provider}@milehunt.in`,
+      role,
+    };
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authUser));
+    set({
+      user: authUser,
+      isAuthenticated: true,
+      mode: authUser.role,
+    });
+    get().showToast(`Signed in with ${providerLabel} (Demo)`);
+    return authUser;
+  },
+
+  logout: () => {
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+    set({
+      user: null,
+      isAuthenticated: false,
+      mode: 'seeker',
+    });
+    get().showToast('You have been logged out.');
+  },
+
+  resetPassword: async (email) => {
+    await delay(600);
+    get().showToast(`Password reset link sent to ${email.trim()}`);
+  },
+
   setKeyword: (keyword) => set({ keyword }),
   setLocation: (location) => set({ location }),
   setActiveFilter: (activeFilter) => set({ activeFilter }),
