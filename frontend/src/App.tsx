@@ -13,6 +13,7 @@ import { PlansModal } from './components/modals/PlansModal';
 import { PostJobModal } from './components/modals/PostJobModal';
 import { StatsModal } from './components/modals/StatsModal';
 import { AboutPage } from './pages/AboutPage';
+import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { ApplicationsPage } from './pages/ApplicationsPage';
 import { ContactPage } from './pages/ContactPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
@@ -41,6 +42,7 @@ function AppShell() {
   const setCompareModalOpen = useMileHuntStore((s) => s.setCompareModalOpen);
   const setCommandPaletteOpen = useMileHuntStore((s) => s.setCommandPaletteOpen);
   const setPostJobModalOpen = useMileHuntStore((s) => s.setPostJobModalOpen);
+  const platformSettings = useMileHuntStore((s) => s.platformSettings);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -76,6 +78,17 @@ function AppShell() {
   return (
     <div className="flex min-h-screen w-full flex-col">
       <ConfettiCanvas />
+      {!isAuthPage && platformSettings.announcementBanner && (
+        <div className="bg-[#0E2239] px-4 py-2 text-center text-xs font-medium text-white">
+          <span className="font-semibold text-[#FF6B1A]">Notice: </span>
+          {platformSettings.announcementBanner}
+        </div>
+      )}
+      {!isAuthPage && platformSettings.maintenanceMode && (
+        <div className="bg-amber-50 px-4 py-2 text-center text-xs font-semibold text-amber-800 border-b border-amber-200">
+          Scheduled maintenance mode is currently active (Admin preview).
+        </div>
+      )}
       {!isAuthPage && <Navbar />}
 
       <Routes>
@@ -109,10 +122,21 @@ function AppShell() {
           path="/recruiter"
           element={
             <ProtectedRoute
-              requiredRole="recruiter"
+              allowedRoles={['recruiter']}
               authToastMessage="Please log in as a Recruiter to access Recruiter Mode"
             >
               <RecruiterDashboardPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute
+              allowedRoles={['admin']}
+              authToastMessage="Admin access required"
+            >
+              <AdminDashboardPage />
             </ProtectedRoute>
           }
         />

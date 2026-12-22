@@ -8,14 +8,28 @@ import {
   INITIAL_SHORTLISTED_CANDIDATE_IDS,
   USER_SKILLS,
 } from '../data/candidates';
+import {
+  INITIAL_AD_BANNERS,
+  INITIAL_ADMIN_USERS,
+  INITIAL_PLATFORM_SETTINGS,
+  INITIAL_REPORTS,
+  INITIAL_TRANSACTIONS,
+} from '../data/admin';
 import type {
+  AdBanner,
+  AdminUserRecord,
   AppMode,
   ApplicationItem,
   AuthUser,
   Job,
+  JobModerationStatus,
+  PlatformSettings,
+  ReportItem,
+  ReportStatus,
   SortOption,
   StatsModalKey,
   ToastMessage,
+  TransactionItem,
   UserProfile,
 } from '../types';
 import { launchConfetti } from '../utils/confetti';
@@ -23,6 +37,46 @@ import { launchConfetti } from '../utils/confetti';
 const AUTH_STORAGE_KEY = 'milehunt_auth_user';
 const REGISTERED_USERS_KEY = 'milehunt_registered_users';
 const PROFILE_STORAGE_KEY = 'milehunt_user_profile';
+const ADMIN_STORAGE_KEY = 'milehunt_admin_state';
+
+interface StoredAdminState {
+  adminUsers: AdminUserRecord[];
+  reports: ReportItem[];
+  adBanners: AdBanner[];
+  transactions: TransactionItem[];
+  platformSettings: PlatformSettings;
+}
+
+function readStoredAdminState(): StoredAdminState {
+  const defaults: StoredAdminState = {
+    adminUsers: INITIAL_ADMIN_USERS,
+    reports: INITIAL_REPORTS,
+    adBanners: INITIAL_AD_BANNERS,
+    transactions: INITIAL_TRANSACTIONS,
+    platformSettings: INITIAL_PLATFORM_SETTINGS,
+  };
+  try {
+    const raw = localStorage.getItem(ADMIN_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw) as Partial<StoredAdminState>;
+    return {
+      adminUsers: parsed.adminUsers ?? defaults.adminUsers,
+      reports: parsed.reports ?? defaults.reports,
+      adBanners: parsed.adBanners ?? defaults.adBanners,
+      transactions: parsed.transactions ?? defaults.transactions,
+      platformSettings: {
+        ...defaults.platformSettings,
+        ...(parsed.platformSettings ?? {}),
+      },
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+function saveAdminState(state: StoredAdminState) {
+  localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(state));
+}
 
 const DEFAULT_PROFILE: UserProfile = {
   name: 'Aarav Sharma',
@@ -152,6 +206,12 @@ interface MileHuntState {
   shortlistedCandidateIds: string[];
   compareJobIds: number[];
 
+  adminUsers: AdminUserRecord[];
+  reports: ReportItem[];
+  adBanners: AdBanner[];
+  transactions: TransactionItem[];
+  platformSettings: PlatformSettings;
+
   drawerJobId: number | null;
   statsModalKey: StatsModalKey | null;
   plansModalOpen: boolean;
@@ -191,6 +251,18 @@ interface MileHuntState {
   toggleShortlistCandidate: (candidateId: string, candidateName: string) => void;
   postNewJob: (payload: PostJobPayload) => void;
 
+  moderateJob: (jobId: number, status: JobModerationStatus) => void;
+  toggleFeatureJob: (jobId: number) => void;
+  deleteJob: (jobId: number) => void;
+  toggleVerifyUser: (userId: string) => void;
+  toggleSuspendUser: (userId: string) => void;
+  deleteAdminUser: (userId: string) => void;
+  updateReportStatus: (reportId: string, status: ReportStatus) => void;
+  saveAdBanner: (banner: Omit<AdBanner, 'id'> & { id?: string }) => void;
+  toggleAdBanner: (bannerId: string) => void;
+  deleteAdBanner: (bannerId: string) => void;
+  updatePlatformSettings: (updates: Partial<PlatformSettings>) => void;
+
   openJobDrawer: (jobId: number) => void;
   closeJobDrawer: () => void;
   openStatsModal: (key: StatsModalKey) => void;
@@ -206,9 +278,10 @@ interface MileHuntState {
 
 const initialUser = readStoredAuthUser();
 const initialProfile = readStoredProfile();
+const initialAdmin = readStoredAdminState();
 
 export const useMileHuntStore = create<MileHuntState>((set, get) => ({
-  mode: initialUser?.role ?? 'seeker',
+  mode: initialUser?.role === 'recruiter' ? 'recruiter' : 'seeker',
   user: initialUser,
   isAuthenticated: Boolean(initialUser),
   profile: initialProfile,
@@ -220,11 +293,21 @@ export const useMileHuntStore = create<MileHuntState>((set, get) => ({
   savedOnly: false,
   openToWork: true,
 
-  jobs: [...JOBS_DATA],
+  jobs: JOBS_DATA.map((j) => ({
+    ...j,
+    moderationStatus: j.moderationStatus ?? 'Live',
+    featured: j.featured ?? false,
+  })),
   savedJobIds: [...INITIAL_SAVED_JOB_IDS],
   applications: [...INITIAL_APPLICATIONS],
   shortlistedCandidateIds: [...INITIAL_SHORTLISTED_CANDIDATE_IDS],
   compareJobIds: [],
+
+  adminUsers: initialAdmin.adminUsers,
+  reports: initialAdmin.reports,
+  adBanners: initialAdmin.adBanners,
+  transactions: initialAdmin.transactions,
+  platformSettings: initialAdmin.platformSettings,
 
   drawerJobId: null,
   statsModalKey: null,
@@ -257,6 +340,13 @@ export const useMileHuntStore = create<MileHuntState>((set, get) => ({
         name: matched.name,
         email: matched.email,
         role: matched.role,
+      };
+    } else if (normalizedEmail === 'admin@milehunt.in') {
+      authUser = {
+        id: 'demo-admin',
+        name: 'MileHunt Admin',
+        email: normalizedEmail,
+        role: 'admin',
       };
     } else if (normalizedEmail === 'recruiter@milehunt.in') {
       authUser = {
@@ -294,7 +384,7 @@ export const useMileHuntStore = create<MileHuntState>((set, get) => ({
     set({
       user: authUser,
       isAuthenticated: true,
-      mode: authUser.role,
+      mode: authUser.role === 'recruiter' ? 'recruiter' : 'seeker',
     });
     get().showToast(`Welcome back, ${authUser.name}!`);
     return authUser;
@@ -332,7 +422,7 @@ export const useMileHuntStore = create<MileHuntState>((set, get) => ({
     set({
       user: authUser,
       isAuthenticated: true,
-      mode: authUser.role,
+      mode: authUser.role === 'recruiter' ? 'recruiter' : 'seeker',
     });
     get().showToast(`Account created! Welcome to MileHunt, ${authUser.name}.`);
     return authUser;
@@ -354,7 +444,7 @@ export const useMileHuntStore = create<MileHuntState>((set, get) => ({
     set({
       user: authUser,
       isAuthenticated: true,
-      mode: authUser.role,
+      mode: authUser.role === 'recruiter' ? 'recruiter' : 'seeker',
     });
     get().showToast(`Signed in with ${providerLabel} (Demo)`);
     return authUser;
@@ -512,6 +602,7 @@ export const useMileHuntStore = create<MileHuntState>((set, get) => ({
       .map((s) => s.trim())
       .filter(Boolean);
 
+    const autoApprove = get().platformSettings.autoApproveJobs;
     const newJob: Job = {
       id: Date.now(),
       title: payload.title.trim(),
@@ -528,13 +619,187 @@ export const useMileHuntStore = create<MileHuntState>((set, get) => ({
       postedAgo: 'Just now',
       hiringGroup: 'Recruiter Direct Post',
       description: payload.description.trim(),
+      moderationStatus: autoApprove ? 'Live' : 'Pending',
+      featured: false,
     };
 
     set((s) => ({
       jobs: [newJob, ...s.jobs],
       postJobModalOpen: false,
     }));
-    get().showToast(`Published "${newJob.title}" live to the Seeker feed!`);
+    get().showToast(
+      autoApprove
+        ? `Published "${newJob.title}" live to the Seeker feed!`
+        : `Submitted "${newJob.title}" for Admin approval.`
+    );
+  },
+
+  moderateJob: (jobId, status) => {
+    set((s) => ({
+      jobs: s.jobs.map((j) =>
+        j.id === jobId ? { ...j, moderationStatus: status } : j
+      ),
+    }));
+    get().showToast(`Job status updated to ${status}`);
+  },
+
+  toggleFeatureJob: (jobId) => {
+    const job = get().jobs.find((j) => j.id === jobId);
+    if (!job) return;
+    const nextFeatured = !job.featured;
+    set((s) => ({
+      jobs: s.jobs.map((j) =>
+        j.id === jobId ? { ...j, featured: nextFeatured } : j
+      ),
+    }));
+    get().showToast(
+      nextFeatured ? 'Job pinned as Featured' : 'Removed Featured pin'
+    );
+  },
+
+  deleteJob: (jobId) => {
+    set((s) => ({
+      jobs: s.jobs.filter((j) => j.id !== jobId),
+      savedJobIds: s.savedJobIds.filter((id) => id !== jobId),
+      compareJobIds: s.compareJobIds.filter((id) => id !== jobId),
+    }));
+    get().showToast('Job deleted from platform');
+  },
+
+  toggleVerifyUser: (userId) => {
+    const nextUsers = get().adminUsers.map((u) =>
+      u.id === userId ? { ...u, verified: !u.verified } : u
+    );
+    set({ adminUsers: nextUsers });
+    saveAdminState({
+      adminUsers: nextUsers,
+      reports: get().reports,
+      adBanners: get().adBanners,
+      transactions: get().transactions,
+      platformSettings: get().platformSettings,
+    });
+    const target = nextUsers.find((u) => u.id === userId);
+    get().showToast(
+      target?.verified ? `${target.name} verified` : `${target?.name} unverified`
+    );
+  },
+
+  toggleSuspendUser: (userId) => {
+    const nextUsers: AdminUserRecord[] = get().adminUsers.map((u) =>
+      u.id === userId
+        ? { ...u, status: u.status === 'Active' ? 'Suspended' : 'Active' }
+        : u
+    );
+    set({ adminUsers: nextUsers });
+    saveAdminState({
+      adminUsers: nextUsers,
+      reports: get().reports,
+      adBanners: get().adBanners,
+      transactions: get().transactions,
+      platformSettings: get().platformSettings,
+    });
+    const target = nextUsers.find((u) => u.id === userId);
+    get().showToast(`${target?.name} is now ${target?.status}`);
+  },
+
+  deleteAdminUser: (userId) => {
+    const nextUsers = get().adminUsers.filter((u) => u.id !== userId);
+    set({ adminUsers: nextUsers });
+    saveAdminState({
+      adminUsers: nextUsers,
+      reports: get().reports,
+      adBanners: get().adBanners,
+      transactions: get().transactions,
+      platformSettings: get().platformSettings,
+    });
+    get().showToast('User removed');
+  },
+
+  updateReportStatus: (reportId, status) => {
+    const nextReports = get().reports.map((r) =>
+      r.id === reportId ? { ...r, status } : r
+    );
+    set({ reports: nextReports });
+    saveAdminState({
+      adminUsers: get().adminUsers,
+      reports: nextReports,
+      adBanners: get().adBanners,
+      transactions: get().transactions,
+      platformSettings: get().platformSettings,
+    });
+    get().showToast(`Report marked as ${status}`);
+  },
+
+  saveAdBanner: (banner) => {
+    const current = get().adBanners;
+    const nextBanners: AdBanner[] = banner.id
+      ? current.map((b) =>
+          b.id === banner.id ? { ...b, ...banner, id: banner.id } : b
+        )
+      : [
+          ...current,
+          {
+            id: `ad-${Date.now()}`,
+            title: banner.title,
+            subtitle: banner.subtitle,
+            imageUrl: banner.imageUrl,
+            linkUrl: banner.linkUrl,
+            active: banner.active,
+          },
+        ];
+    set({ adBanners: nextBanners });
+    saveAdminState({
+      adminUsers: get().adminUsers,
+      reports: get().reports,
+      adBanners: nextBanners,
+      transactions: get().transactions,
+      platformSettings: get().platformSettings,
+    });
+    get().showToast(banner.id ? 'Ad banner updated' : 'New ad banner created');
+  },
+
+  toggleAdBanner: (bannerId) => {
+    const nextBanners = get().adBanners.map((b) =>
+      b.id === bannerId ? { ...b, active: !b.active } : b
+    );
+    set({ adBanners: nextBanners });
+    saveAdminState({
+      adminUsers: get().adminUsers,
+      reports: get().reports,
+      adBanners: nextBanners,
+      transactions: get().transactions,
+      platformSettings: get().platformSettings,
+    });
+    get().showToast('Ad banner status updated');
+  },
+
+  deleteAdBanner: (bannerId) => {
+    const nextBanners = get().adBanners.filter((b) => b.id !== bannerId);
+    set({ adBanners: nextBanners });
+    saveAdminState({
+      adminUsers: get().adminUsers,
+      reports: get().reports,
+      adBanners: nextBanners,
+      transactions: get().transactions,
+      platformSettings: get().platformSettings,
+    });
+    get().showToast('Ad banner deleted');
+  },
+
+  updatePlatformSettings: (updates) => {
+    const nextSettings = {
+      ...get().platformSettings,
+      ...updates,
+    };
+    set({ platformSettings: nextSettings });
+    saveAdminState({
+      adminUsers: get().adminUsers,
+      reports: get().reports,
+      adBanners: get().adBanners,
+      transactions: get().transactions,
+      platformSettings: nextSettings,
+    });
+    get().showToast('Platform settings saved');
   },
 
   openJobDrawer: (jobId) => set({ drawerJobId: jobId }),

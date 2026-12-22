@@ -67,6 +67,9 @@ export function JobsPage() {
     const loc = location.trim().toLowerCase();
 
     let list = jobs.filter((job) => {
+      if (job.moderationStatus && job.moderationStatus !== 'Live') {
+        return false;
+      }
       if (isAuthenticated && savedOnly && !savedJobIds.includes(job.id)) {
         return false;
       }
@@ -93,6 +96,10 @@ export function JobsPage() {
       list = [...list].sort((a, b) => b.maxSalary - a.maxSalary);
     } else if (sortBy === 'match-desc') {
       list = [...list].sort((a, b) => b.match - a.match);
+    } else {
+      list = [...list].sort(
+        (a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured))
+      );
     }
     return list;
   }, [

@@ -43,8 +43,14 @@ export function LoginPage() {
     },
   });
 
-  const redirectByRole = (role: 'seeker' | 'recruiter') => {
-    navigate(role === 'recruiter' ? '/recruiter' : '/jobs');
+  const redirectByRole = (role: 'seeker' | 'recruiter' | 'admin') => {
+    if (role === 'admin') {
+      navigate('/admin');
+    } else if (role === 'recruiter') {
+      navigate('/recruiter');
+    } else {
+      navigate('/jobs');
+    }
   };
 
   const onSubmit = async (values: LoginFormValues) => {
@@ -71,12 +77,13 @@ export function LoginPage() {
     }
   };
 
-  const fillDemo = (role: 'seeker' | 'recruiter') => {
-    setValue(
-      'email',
-      role === 'recruiter' ? 'recruiter@milehunt.in' : 'seeker@milehunt.in',
-      { shouldValidate: true }
-    );
+  const fillDemo = (role: 'seeker' | 'recruiter' | 'admin') => {
+    const emailMap = {
+      seeker: 'seeker@milehunt.in',
+      recruiter: 'recruiter@milehunt.in',
+      admin: 'admin@milehunt.in',
+    };
+    setValue('email', emailMap[role], { shouldValidate: true });
     setValue('password', 'milehunt123', { shouldValidate: true });
     setFormError(null);
   };
@@ -114,6 +121,13 @@ export function LoginPage() {
               className="cursor-pointer rounded-full bg-[#0E2239] px-2.5 py-1 font-semibold text-white transition hover:bg-[#13294B]"
             >
               Recruiter
+            </button>
+            <button
+              type="button"
+              onClick={() => fillDemo('admin')}
+              className="cursor-pointer rounded-full bg-emerald-600 px-2.5 py-1 font-semibold text-white transition hover:bg-emerald-700"
+            >
+              Admin
             </button>
           </div>
         </div>

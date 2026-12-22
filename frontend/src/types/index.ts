@@ -1,6 +1,8 @@
+export type UserRole = 'seeker' | 'recruiter' | 'admin';
 export type AppMode = 'seeker' | 'recruiter';
 export type SortOption = 'newest' | 'salary-desc' | 'match-desc';
 export type WorkMode = 'Remote' | 'Hybrid' | 'On-site';
+export type JobModerationStatus = 'Pending' | 'Live' | 'Paused' | 'Rejected';
 
 export type AppRoute =
   | 'home'
@@ -8,6 +10,7 @@ export type AppRoute =
   | 'saved'
   | 'applications'
   | 'recruiter'
+  | 'admin'
   | 'login'
   | 'register'
   | 'forgot-password'
@@ -18,6 +21,13 @@ export type AppRoute =
   | 'terms'
   | 'refund'
   | 'not-found';
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+}
 
 export interface ExperienceItem {
   id: string;
@@ -53,13 +63,6 @@ export interface UserProfile {
   };
 }
 
-export interface AuthUser {
-  id: string;
-  name: string;
-  email: string;
-  role: AppMode;
-}
-
 export interface Job {
   id: number;
   title: string;
@@ -77,6 +80,8 @@ export interface Job {
   postedAgo: string;
   hiringGroup: string;
   description: string;
+  moderationStatus?: JobModerationStatus;
+  featured?: boolean;
 }
 
 export interface ApplicationItem {
@@ -96,6 +101,53 @@ export interface Candidate {
   ctc: string;
   notice: string;
   skills: string[];
+}
+
+export interface AdminUserRecord {
+  id: string;
+  name: string;
+  email: string;
+  role: AppMode;
+  status: 'Active' | 'Suspended';
+  verified: boolean;
+  joinedAt: string;
+  city: string;
+}
+
+export type ReportStatus = 'Open' | 'Reviewing' | 'Resolved' | 'Dismissed';
+
+export interface ReportItem {
+  id: string;
+  targetType: 'Job' | 'User';
+  targetTitle: string;
+  reason: string;
+  reportedBy: string;
+  createdAt: string;
+  status: ReportStatus;
+}
+
+export interface AdBanner {
+  id: string;
+  title: string;
+  subtitle: string;
+  imageUrl: string;
+  linkUrl: string;
+  active: boolean;
+}
+
+export interface TransactionItem {
+  id: string;
+  userName: string;
+  planName: string;
+  amount: string;
+  date: string;
+  status: 'Paid' | 'Pending' | 'Refunded';
+}
+
+export interface PlatformSettings {
+  autoApproveJobs: boolean;
+  maintenanceMode: boolean;
+  announcementBanner: string;
 }
 
 export type StatsModalKey =

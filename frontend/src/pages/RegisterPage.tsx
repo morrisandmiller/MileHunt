@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { AuthLayout } from '../components/auth/AuthLayout';
 import { useMileHuntStore } from '../store/useMileHuntStore';
-import type { AppMode } from '../types';
+import type { UserRole } from '../types';
 
 const registerSchema = z
   .object({
@@ -95,8 +95,14 @@ export function RegisterPage() {
   const passwordValue = watch('password');
   const strength = getPasswordStrength(passwordValue);
 
-  const redirectByRole = (role: AppMode) => {
-    navigate(role === 'recruiter' ? '/recruiter' : '/jobs');
+  const redirectByRole = (role: UserRole) => {
+    if (role === 'admin') {
+      navigate('/admin');
+    } else if (role === 'recruiter') {
+      navigate('/recruiter');
+    } else {
+      navigate('/jobs');
+    }
   };
 
   const onSubmit = async (values: RegisterFormValues) => {

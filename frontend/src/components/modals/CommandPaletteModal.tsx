@@ -78,6 +78,15 @@ export function CommandPaletteModal() {
           },
         ]
       : []),
+    ...(isAuthenticated && user?.role === 'admin'
+      ? [
+          {
+            label: 'Go to Admin Dashboard',
+            icon: ShieldCheck,
+            run: () => navigate('/admin'),
+          },
+        ]
+      : []),
     {
       label: 'Open Plans & Pricing',
       icon: Sparkles,

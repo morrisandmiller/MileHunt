@@ -3,13 +3,26 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { LogOut, Menu, Search } from 'lucide-react';
 import { Logo } from '../common/Logo';
 import { useMileHuntStore } from '../../store/useMileHuntStore';
+import type { UserRole } from '../../types';
 
-const PROTECTED_PATHS = ['/recruiter', '/saved', '/applications'];
+const PROTECTED_PATHS = ['/recruiter', '/saved', '/applications', '/profile', '/admin'];
 
 function getInitials(name: string) {
   const parts = name.trim().split(/\s+/);
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
+}
+
+function getRoleLabel(role: UserRole) {
+  if (role === 'admin') return 'Admin';
+  if (role === 'recruiter') return 'Recruiter';
+  return 'Seeker';
+}
+
+function getRolePillClasses(role: UserRole) {
+  if (role === 'admin') return 'bg-emerald-600 text-white';
+  if (role === 'recruiter') return 'bg-[#F25C19] text-white';
+  return 'bg-[#0E2239] text-white';
 }
 
 export function Navbar() {
@@ -29,6 +42,7 @@ export function Navbar() {
   const setCommandPaletteOpen = useMileHuntStore((s) => s.setCommandPaletteOpen);
 
   const isRecruiter = isAuthenticated && user?.role === 'recruiter';
+  const isAdmin = isAuthenticated && user?.role === 'admin';
   const isActive = (path: string) => location.pathname === path;
 
   const handleProtectedNav = (path: '/saved' | '/applications', message: string) => {
@@ -134,6 +148,16 @@ export function Navbar() {
             </button>
           )}
 
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => navigate('/admin')}
+              className={navLinkClass('/admin')}
+            >
+              Admin
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setPlansModalOpen(true)}
@@ -163,14 +187,12 @@ export function Navbar() {
             <div className="hidden items-center gap-2 sm:flex">
               {/* Non-clickable locked role pill */}
               <span
-                className={`font-nav hidden rounded-full px-3 py-1 text-xs font-semibold xl:inline-flex ${
-                  user.role === 'recruiter'
-                    ? 'bg-[#F25C19] text-white'
-                    : 'bg-[#0E2239] text-white'
-                }`}
+                className={`font-nav hidden rounded-full px-3 py-1 text-xs font-semibold xl:inline-flex ${getRolePillClasses(
+                  user.role
+                )}`}
                 title="Role is locked to your signed-in account"
               >
-                {user.role === 'recruiter' ? 'Recruiter' : 'Seeker'}
+                {getRoleLabel(user.role)}
               </span>
 
               <button
@@ -188,13 +210,11 @@ export function Navbar() {
                   </p>
                 </div>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold xl:hidden ${
-                    user.role === 'recruiter'
-                      ? 'bg-[#F25C19]/15 text-[#F25C19]'
-                      : 'bg-[#DCE8F2] text-[#0E2239]'
-                  }`}
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold xl:hidden ${getRolePillClasses(
+                    user.role
+                  )}`}
                 >
-                  {user.role === 'recruiter' ? 'Recruiter' : 'Seeker'}
+                  {getRoleLabel(user.role)}
                 </span>
               </button>
 
@@ -259,13 +279,11 @@ export function Navbar() {
                 <div>
                   <p className="text-xs font-bold text-[#0E2239]">{user.name}</p>
                   <span
-                    className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                      user.role === 'recruiter'
-                        ? 'bg-[#F25C19] text-white'
-                        : 'bg-[#0E2239] text-white'
-                    }`}
+                    className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${getRolePillClasses(
+                      user.role
+                    )}`}
                   >
-                    {user.role === 'recruiter' ? 'Recruiter' : 'Seeker'}
+                    {getRoleLabel(user.role)}
                   </span>
                 </div>
               </button>
@@ -335,6 +353,18 @@ export function Navbar() {
                 className="font-nav rounded-xl bg-[#0E2239] px-3.5 py-2.5 text-left text-sm font-semibold text-white"
               >
                 Recruiter Dashboard
+              </button>
+            )}
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  navigate('/admin');
+                  setMobileMenuOpen(false);
+                }}
+                className="font-nav rounded-xl bg-emerald-600 px-3.5 py-2.5 text-left text-sm font-semibold text-white"
+              >
+                Admin Panel
               </button>
             )}
             <button
