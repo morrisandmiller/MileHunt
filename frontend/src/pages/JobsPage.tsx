@@ -7,13 +7,22 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { QUICK_FILTERS } from '../data/suggestions';
+import { AdSidebar } from '../components/jobs/AdSidebar';
 import { JobCard } from '../components/jobs/JobCard';
 import { useMileHuntStore } from '../store/useMileHuntStore';
 import type { SortOption } from '../types';
 
+function getInitials(name: string) {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
+}
+
 export function JobsPage() {
   const navigate = useNavigate();
 
+  const isAuthenticated = useMileHuntStore((s) => s.isAuthenticated);
+  const user = useMileHuntStore((s) => s.user);
   const jobs = useMileHuntStore((s) => s.jobs);
   const keyword = useMileHuntStore((s) => s.keyword);
   const location = useMileHuntStore((s) => s.location);
@@ -30,13 +39,37 @@ export function JobsPage() {
   const toggleSavedOnly = useMileHuntStore((s) => s.toggleSavedOnly);
   const resetFeedFilters = useMileHuntStore((s) => s.resetFeedFilters);
   const toggleOpenToWork = useMileHuntStore((s) => s.toggleOpenToWork);
+  const showToast = useMileHuntStore((s) => s.showToast);
+
+  const handleSavedOnlyClick = () => {
+    if (!isAuthenticated) {
+      showToast('Please log in to filter saved jobs', 'error');
+      navigate('/login');
+      return;
+    }
+    toggleSavedOnly();
+  };
+
+  const handleProtectedCounter = (
+    path: '/applications' | '/saved',
+    message: string
+  ) => {
+    if (!isAuthenticated) {
+      showToast(message, 'error');
+      navigate('/login');
+      return;
+    }
+    navigate(path);
+  };
 
   const filteredJobs = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
     const loc = location.trim().toLowerCase();
 
     let list = jobs.filter((job) => {
-      if (savedOnly && !savedJobIds.includes(job.id)) return false;
+      if (isAuthenticated && savedOnly && !savedJobIds.includes(job.id)) {
+        return false;
+      }
       const mKw =
         !kw ||
         `${job.title} ${job.company} ${job.skills.join(' ')} ${job.description}`
@@ -62,7 +95,19 @@ export function JobsPage() {
       list = [...list].sort((a, b) => b.match - a.match);
     }
     return list;
-  }, [jobs, keyword, location, activeFilter, sortBy, savedOnly, savedJobIds]);
+  }, [
+    jobs,
+    keyword,
+    location,
+    activeFilter,
+    sortBy,
+    savedOnly,
+    savedJobIds,
+    isAuthenticated,
+  ]);
+
+  const profileName = user?.name ?? 'Aarav Sharma';
+  const profileInitials = getInitials(profileName);
 
   return (
     <main className="mx-auto w-full max-w-[1380px] flex-1 px-4 py-6 pb-24 sm:px-8 animate-fade-up">
@@ -97,9 +142,9 @@ export function JobsPage() {
 
             <button
               type="button"
-              onClick={toggleSavedOnly}
+              onClick={handleSavedOnlyClick}
               className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-                savedOnly
+                isAuthenticated && savedOnly
                   ? 'border-[#F25C19] bg-[#F25C19] text-white'
                   : 'border-[#E2E8F0] bg-white text-[#0E2239] hover:border-[#F25C19]'
               }`}
@@ -145,10 +190,10 @@ export function JobsPage() {
         </div>
       </div>
 
-      {/* Split Layout: Sticky Profile Sidebar + 3-Column Job Cards */}
-      <div className="flex flex-col items-start gap-6 lg:flex-row">
+      {/* 3-Column Bento Layout: Sticky Profile Sidebar | Center Job Cards | Right Sticky Ad Sidebar */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[270px_1fr_270px]">
         {/* Left Sticky Profile Sidebar Card */}
-        <aside className="w-full shrink-0 lg:sticky lg:top-24 lg:w-[270px]">
+        <aside className="w-full shrink-0 lg:sticky lg:top-24">
           <div className="mh-card rounded-3xl p-5 text-center">
             <div className="relative mx-auto flex h-24 w-24 items-center justify-center">
               <svg
@@ -177,7 +222,7 @@ export function JobsPage() {
                 />
               </svg>
               <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[#0E2239] font-display text-xl font-extrabold text-white">
-                AS
+                {profileInitials}
               </div>
             </div>
 
@@ -186,10 +231,12 @@ export function JobsPage() {
             </span>
 
             <h2 className="mt-3 font-display text-lg font-extrabold text-[#0E2239]">
-              Aarav Sharma
+              {profileName}
             </h2>
             <p className="mt-0.5 text-xs font-medium text-slate-500">
-              Full Stack Developer · Mumbai
+              {user?.role === 'recruiter'
+                ? 'Verified Recruiter · India'
+                : 'Full Stack Developer · Mumbai'}
             </p>
 
             {/* Interactive Open to Work Toggle */}
@@ -216,21 +263,31 @@ export function JobsPage() {
             <div className="mt-4 grid grid-cols-2 gap-2.5">
               <button
                 type="button"
-                onClick={() => navigate('/applications')}
+                onClick={() =>
+                  handleProtectedCounter(
+                    '/applications',
+                    'Please log in to view your applications'
+                  )
+                }
                 className="cursor-pointer rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-center transition hover:border-[#0E2239]/30 hover:bg-white"
               >
                 <p className="font-display text-xl font-extrabold text-[#0E2239]">
-                  {applications.length}
+                  {isAuthenticated ? applications.length : '—'}
                 </p>
                 <p className="text-xs font-semibold text-slate-500">Applied</p>
               </button>
               <button
                 type="button"
-                onClick={() => navigate('/saved')}
+                onClick={() =>
+                  handleProtectedCounter(
+                    '/saved',
+                    'Please log in to view your saved jobs'
+                  )
+                }
                 className="cursor-pointer rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-center transition hover:border-[#F25C19]/40 hover:bg-white"
               >
                 <p className="font-display text-xl font-extrabold text-[#F25C19]">
-                  {savedJobIds.length}
+                  {isAuthenticated ? savedJobIds.length : '—'}
                 </p>
                 <p className="text-xs font-semibold text-slate-500">Saved</p>
               </button>
@@ -238,10 +295,10 @@ export function JobsPage() {
           </div>
         </aside>
 
-        {/* Right 3-Column Job Cards Grid */}
-        <div className="w-full flex-1">
+        {/* Center 2-Column Job Cards Grid */}
+        <div className="w-full min-w-0">
           {filteredJobs.length === 0 ? (
-            <div className="mh-card col-span-full rounded-3xl p-10 text-center">
+            <div className="mh-card rounded-3xl p-10 text-center">
               <h3 className="font-display text-lg font-bold text-[#0E2239]">
                 No matching jobs found
               </h3>
@@ -257,13 +314,16 @@ export function JobsPage() {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {filteredJobs.map((job, idx) => (
                 <JobCard key={job.id} job={job} index={idx} />
               ))}
             </div>
           )}
         </div>
+
+        {/* Right Sticky Ad Space Sidebar */}
+        <AdSidebar />
       </div>
     </main>
   );

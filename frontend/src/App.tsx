@@ -6,6 +6,7 @@ import { CompareDock } from './components/jobs/CompareDock';
 import { CompareModal } from './components/jobs/CompareModal';
 import { JobDrawer } from './components/jobs/JobDrawer';
 import { Navbar } from './components/layout/Navbar';
+import { ProtectedRoute } from './components/layout/ProtectedRoute';
 import { CommandPaletteModal } from './components/modals/CommandPaletteModal';
 import { PlansModal } from './components/modals/PlansModal';
 import { PostJobModal } from './components/modals/PostJobModal';
@@ -72,9 +73,33 @@ function AppShell() {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/jobs" element={<JobsPage />} />
-        <Route path="/saved" element={<SavedJobsPage />} />
-        <Route path="/applications" element={<ApplicationsPage />} />
-        <Route path="/recruiter" element={<RecruiterDashboardPage />} />
+        <Route
+          path="/saved"
+          element={
+            <ProtectedRoute authToastMessage="Please log in to view your saved jobs">
+              <SavedJobsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/applications"
+          element={
+            <ProtectedRoute authToastMessage="Please log in to view your applications">
+              <ApplicationsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/recruiter"
+          element={
+            <ProtectedRoute
+              requiredRole="recruiter"
+              authToastMessage="Please log in as a Recruiter to access Recruiter Mode"
+            >
+              <RecruiterDashboardPage />
+            </ProtectedRoute>
+          }
+        />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />

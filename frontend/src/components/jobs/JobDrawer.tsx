@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   Bookmark,
@@ -12,6 +13,8 @@ import { useMileHuntStore } from '../../store/useMileHuntStore';
 import { computeMonthlyInHand } from '../../utils/salary';
 
 export function JobDrawer() {
+  const navigate = useNavigate();
+  const isAuthenticated = useMileHuntStore((s) => s.isAuthenticated);
   const drawerJobId = useMileHuntStore((s) => s.drawerJobId);
   const jobs = useMileHuntStore((s) => s.jobs);
   const savedJobIds = useMileHuntStore((s) => s.savedJobIds);
@@ -19,6 +22,7 @@ export function JobDrawer() {
   const closeJobDrawer = useMileHuntStore((s) => s.closeJobDrawer);
   const toggleSaveJob = useMileHuntStore((s) => s.toggleSaveJob);
   const applyToJob = useMileHuntStore((s) => s.applyToJob);
+  const showToast = useMileHuntStore((s) => s.showToast);
 
   const job = jobs.find((j) => j.id === drawerJobId) ?? null;
 
@@ -32,8 +36,8 @@ export function JobDrawer() {
 
   if (!job) return null;
 
-  const applied = applications.some((a) => a.jobId === job.id);
-  const saved = savedJobIds.includes(job.id);
+  const applied = isAuthenticated && applications.some((a) => a.jobId === job.id);
+  const saved = isAuthenticated && savedJobIds.includes(job.id);
 
   const matchedSkills = job.skills.filter((s) =>
     USER_SKILLS.some((u) => u.toLowerCase() === s.toLowerCase())
@@ -41,6 +45,26 @@ export function JobDrawer() {
   const missingSkills = job.skills.filter(
     (s) => !USER_SKILLS.some((u) => u.toLowerCase() === s.toLowerCase())
   );
+
+  const handleSave = () => {
+    if (!isAuthenticated) {
+      closeJobDrawer();
+      showToast('Please log in to save jobs', 'error');
+      navigate('/login');
+      return;
+    }
+    toggleSaveJob(job.id);
+  };
+
+  const handleApply = (e: MouseEvent<HTMLButtonElement>) => {
+    if (!isAuthenticated) {
+      closeJobDrawer();
+      showToast('Please log in to apply for jobs', 'error');
+      navigate('/login');
+      return;
+    }
+    applyToJob(job.id, { x: e.clientX, y: e.clientY });
+  };
 
   return (
     <div
@@ -192,7 +216,7 @@ export function JobDrawer() {
         <div className="flex items-center gap-3 border-t border-[#E2E8F0] bg-white px-5 py-4 sm:px-6">
           <button
             type="button"
-            onClick={() => toggleSaveJob(job.id)}
+            onClick={handleSave}
             className={`flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition ${
               saved
                 ? 'border-[#F25C19]/30 bg-[#F25C19]/10 text-[#F25C19]'
@@ -206,7 +230,7 @@ export function JobDrawer() {
           </button>
           <button
             type="button"
-            onClick={(e) => applyToJob(job.id, { x: e.clientX, y: e.clientY })}
+            onClick={handleApply}
             className={`font-nav flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-6 text-sm font-semibold text-white transition active:scale-[0.98] ${
               applied
                 ? 'bg-emerald-600 hover:bg-emerald-700'

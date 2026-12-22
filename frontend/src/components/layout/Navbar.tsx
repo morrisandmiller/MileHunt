@@ -4,6 +4,8 @@ import { LogOut, Menu, Search } from 'lucide-react';
 import { Logo } from '../common/Logo';
 import { useMileHuntStore } from '../../store/useMileHuntStore';
 
+const PROTECTED_PATHS = ['/recruiter', '/saved', '/applications'];
+
 function getInitials(name: string) {
   const parts = name.trim().split(/\s+/);
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
@@ -15,11 +17,10 @@ export function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const mode = useMileHuntStore((s) => s.mode);
-  const setMode = useMileHuntStore((s) => s.setMode);
   const user = useMileHuntStore((s) => s.user);
   const isAuthenticated = useMileHuntStore((s) => s.isAuthenticated);
   const logout = useMileHuntStore((s) => s.logout);
+  const showToast = useMileHuntStore((s) => s.showToast);
 
   const savedCount = useMileHuntStore((s) => s.savedJobIds.length);
   const appsCount = useMileHuntStore((s) => s.applications.length);
@@ -27,18 +28,24 @@ export function Navbar() {
   const setPlansModalOpen = useMileHuntStore((s) => s.setPlansModalOpen);
   const setCommandPaletteOpen = useMileHuntStore((s) => s.setCommandPaletteOpen);
 
+  const isRecruiter = isAuthenticated && user?.role === 'recruiter';
   const isActive = (path: string) => location.pathname === path;
 
-  const handleModeSwitch = (nextMode: 'seeker' | 'recruiter') => {
-    setMode(nextMode);
-    navigate(nextMode === 'recruiter' ? '/recruiter' : '/jobs');
+  const handleProtectedNav = (path: '/saved' | '/applications', message: string) => {
     setMobileMenuOpen(false);
+    if (!isAuthenticated || !user) {
+      showToast(message, 'error');
+      navigate('/login');
+      return;
+    }
+    navigate(path);
   };
 
   const handleLogout = () => {
+    const wasProtected = PROTECTED_PATHS.includes(location.pathname);
     logout();
     setMobileMenuOpen(false);
-    navigate('/');
+    navigate(wasProtected ? '/login' : '/');
   };
 
   const navLinkClass = (path: string) =>
@@ -78,38 +85,54 @@ export function Navbar() {
 
           <button
             type="button"
-            onClick={() => navigate('/saved')}
+            onClick={() =>
+              handleProtectedNav(
+                '/saved',
+                'Please log in to view your saved jobs'
+              )
+            }
             className={`${navLinkClass('/saved')} inline-flex items-center gap-1.5`}
           >
             <span>Saved Jobs</span>
-            <span className="rounded-full bg-[#DCE8F2] px-1.5 py-0.5 text-[11px] font-semibold text-[#0E2239]">
-              {savedCount}
-            </span>
+            {isAuthenticated && (
+              <span className="rounded-full bg-[#DCE8F2] px-1.5 py-0.5 text-[11px] font-semibold text-[#0E2239]">
+                {savedCount}
+              </span>
+            )}
           </button>
 
           <button
             type="button"
-            onClick={() => navigate('/applications')}
+            onClick={() =>
+              handleProtectedNav(
+                '/applications',
+                'Please log in to view your applications'
+              )
+            }
             className={`${navLinkClass('/applications')} inline-flex items-center gap-1.5`}
           >
             <span>Applications</span>
-            <span
-              key={appsBadgePopKey}
-              className={`rounded-full bg-[#F25C19]/15 px-1.5 py-0.5 text-[11px] font-semibold text-[#F25C19] ${
-                appsBadgePopKey > 0 ? 'badge-pop' : ''
-              }`}
-            >
-              {appsCount}
-            </span>
+            {isAuthenticated && (
+              <span
+                key={appsBadgePopKey}
+                className={`rounded-full bg-[#F25C19]/15 px-1.5 py-0.5 text-[11px] font-semibold text-[#F25C19] ${
+                  appsBadgePopKey > 0 ? 'badge-pop' : ''
+                }`}
+              >
+                {appsCount}
+              </span>
+            )}
           </button>
 
-          <button
-            type="button"
-            onClick={() => navigate('/recruiter')}
-            className={navLinkClass('/recruiter')}
-          >
-            Recruiter
-          </button>
+          {isRecruiter && (
+            <button
+              type="button"
+              onClick={() => navigate('/recruiter')}
+              className={navLinkClass('/recruiter')}
+            >
+              Recruiter
+            </button>
+          )}
 
           <button
             type="button"
@@ -120,7 +143,7 @@ export function Navbar() {
           </button>
         </div>
 
-        {/* Right: ⌘K Search + Seeker/Recruiter Mode Toggle + Auth Controls */}
+        {/* Right: ⌘K Search + Locked Role Badge + Auth Controls */}
         <div className="flex items-center gap-2.5">
           <button
             type="button"
@@ -135,35 +158,21 @@ export function Navbar() {
             </kbd>
           </button>
 
-          {/* Clean Seeker / Recruiter Mode Toggle */}
-          <div className="hidden items-center rounded-full border border-[#E2E8F0] bg-[#F8FAFC] p-0.5 xl:flex">
-            <button
-              type="button"
-              onClick={() => handleModeSwitch('seeker')}
-              className={`font-nav cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition ${
-                mode === 'seeker'
-                  ? 'bg-[#0E2239] text-white'
-                  : 'text-slate-600 hover:text-[#0E2239]'
-              }`}
-            >
-              Seeker
-            </button>
-            <button
-              type="button"
-              onClick={() => handleModeSwitch('recruiter')}
-              className={`font-nav cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition ${
-                mode === 'recruiter'
-                  ? 'bg-[#F25C19] text-white'
-                  : 'text-slate-600 hover:text-[#0E2239]'
-              }`}
-            >
-              Recruiter
-            </button>
-          </div>
-
-          {/* Auth Controls (Desktop) */}
+          {/* Locked Role Pill + User Profile + Logout (when logged in) */}
           {isAuthenticated && user ? (
             <div className="hidden items-center gap-2 sm:flex">
+              {/* Non-clickable locked role pill */}
+              <span
+                className={`font-nav hidden rounded-full px-3 py-1 text-xs font-semibold xl:inline-flex ${
+                  user.role === 'recruiter'
+                    ? 'bg-[#F25C19] text-white'
+                    : 'bg-[#0E2239] text-white'
+                }`}
+                title="Role is locked to your signed-in account"
+              >
+                {user.role === 'recruiter' ? 'Recruiter' : 'Seeker'}
+              </span>
+
               <div className="flex items-center gap-2 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] py-1 pr-2.5 pl-1">
                 <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0E2239] font-display text-[11px] font-extrabold text-white">
                   {getInitials(user.name)}
@@ -174,15 +183,16 @@ export function Navbar() {
                   </p>
                 </div>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold xl:hidden ${
                     user.role === 'recruiter'
                       ? 'bg-[#F25C19]/15 text-[#F25C19]'
                       : 'bg-[#DCE8F2] text-[#0E2239]'
                   }`}
                 >
-                  {user.role === 'recruiter' ? 'Recruiter' : 'Candidate'}
+                  {user.role === 'recruiter' ? 'Recruiter' : 'Seeker'}
                 </span>
               </div>
+
               <button
                 type="button"
                 onClick={handleLogout}
@@ -236,9 +246,15 @@ export function Navbar() {
                 </div>
                 <div>
                   <p className="text-xs font-bold text-[#0E2239]">{user.name}</p>
-                  <p className="text-[11px] text-slate-500">
-                    {user.role === 'recruiter' ? 'Recruiter' : 'Candidate'}
-                  </p>
+                  <span
+                    className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      user.role === 'recruiter'
+                        ? 'bg-[#F25C19] text-white'
+                        : 'bg-[#0E2239] text-white'
+                    }`}
+                  >
+                    {user.role === 'recruiter' ? 'Recruiter' : 'Seeker'}
+                  </span>
                 </div>
               </div>
               <button
@@ -275,31 +291,40 @@ export function Navbar() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                navigate('/saved');
-                setMobileMenuOpen(false);
-              }}
+              onClick={() =>
+                handleProtectedNav(
+                  '/saved',
+                  'Please log in to view your saved jobs'
+                )
+              }
               className="font-nav rounded-xl bg-[#F8FAFC] px-3.5 py-2.5 text-left text-sm text-[#0E2239]"
             >
               Saved Jobs
             </button>
             <button
               type="button"
-              onClick={() => {
-                navigate('/applications');
-                setMobileMenuOpen(false);
-              }}
+              onClick={() =>
+                handleProtectedNav(
+                  '/applications',
+                  'Please log in to view your applications'
+                )
+              }
               className="font-nav rounded-xl bg-[#F8FAFC] px-3.5 py-2.5 text-left text-sm text-[#0E2239]"
             >
               Applications
             </button>
-            <button
-              type="button"
-              onClick={() => handleModeSwitch('recruiter')}
-              className="font-nav rounded-xl bg-[#F8FAFC] px-3.5 py-2.5 text-left text-sm text-[#0E2239]"
-            >
-              Recruiter Mode
-            </button>
+            {isRecruiter && (
+              <button
+                type="button"
+                onClick={() => {
+                  navigate('/recruiter');
+                  setMobileMenuOpen(false);
+                }}
+                className="font-nav rounded-xl bg-[#0E2239] px-3.5 py-2.5 text-left text-sm font-semibold text-white"
+              >
+                Recruiter Dashboard
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {

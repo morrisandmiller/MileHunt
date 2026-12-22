@@ -1,4 +1,5 @@
 import { type MouseEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Bookmark,
   Check,
@@ -17,6 +18,8 @@ interface JobCardProps {
 }
 
 export function JobCard({ job, index }: JobCardProps) {
+  const navigate = useNavigate();
+  const isAuthenticated = useMileHuntStore((s) => s.isAuthenticated);
   const applied = useMileHuntStore((s) =>
     s.applications.some((a) => a.jobId === job.id)
   );
@@ -27,6 +30,25 @@ export function JobCard({ job, index }: JobCardProps) {
   const applyToJob = useMileHuntStore((s) => s.applyToJob);
   const toggleSaveJob = useMileHuntStore((s) => s.toggleSaveJob);
   const toggleCompareJob = useMileHuntStore((s) => s.toggleCompareJob);
+  const showToast = useMileHuntStore((s) => s.showToast);
+
+  const handleApply = (e: MouseEvent<HTMLButtonElement>) => {
+    if (!isAuthenticated) {
+      showToast('Please log in to apply for jobs', 'error');
+      navigate('/login');
+      return;
+    }
+    applyToJob(job.id, { x: e.clientX, y: e.clientY });
+  };
+
+  const handleSave = () => {
+    if (!isAuthenticated) {
+      showToast('Please log in to save jobs', 'error');
+      navigate('/login');
+      return;
+    }
+    toggleSaveJob(job.id);
+  };
 
   const handleCardTilt = (e: MouseEvent<HTMLElement>) => {
     const card = e.currentTarget;
@@ -142,14 +164,14 @@ export function JobCard({ job, index }: JobCardProps) {
         </button>
         <button
           type="button"
-          onClick={(e) => applyToJob(job.id, { x: e.clientX, y: e.clientY })}
+          onClick={handleApply}
           className={`flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-white transition active:scale-[0.98] ${
-            applied
+            isAuthenticated && applied
               ? 'bg-emerald-600 hover:bg-emerald-700'
               : 'btn-orange shadow-xs'
           }`}
         >
-          {applied ? (
+          {isAuthenticated && applied ? (
             <>
               <span>Applied</span>
               <Check className="h-3.5 w-3.5" />
@@ -160,16 +182,16 @@ export function JobCard({ job, index }: JobCardProps) {
         </button>
         <button
           type="button"
-          onClick={() => toggleSaveJob(job.id)}
+          onClick={handleSave}
           aria-label="Bookmark job"
           className={`flex h-[38px] w-[38px] shrink-0 cursor-pointer items-center justify-center rounded-xl border transition active:scale-95 ${
-            saved
+            isAuthenticated && saved
               ? 'border-[#F25C19]/30 bg-[#F25C19]/10 text-[#F25C19]'
               : 'border-[#E2E8F0] bg-white text-slate-400 hover:text-[#F25C19]'
           }`}
         >
           <Bookmark
-            className={`h-4 w-4 ${saved ? 'fill-[#F25C19]' : ''}`}
+            className={`h-4 w-4 ${isAuthenticated && saved ? 'fill-[#F25C19]' : ''}`}
           />
         </button>
       </div>

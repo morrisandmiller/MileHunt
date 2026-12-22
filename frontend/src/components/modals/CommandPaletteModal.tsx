@@ -20,10 +20,12 @@ export function CommandPaletteModal() {
   const setOpen = useMileHuntStore((s) => s.setCommandPaletteOpen);
   const openToWork = useMileHuntStore((s) => s.openToWork);
   const jobs = useMileHuntStore((s) => s.jobs);
-  const setMode = useMileHuntStore((s) => s.setMode);
+  const user = useMileHuntStore((s) => s.user);
+  const isAuthenticated = useMileHuntStore((s) => s.isAuthenticated);
   const setPlansModalOpen = useMileHuntStore((s) => s.setPlansModalOpen);
   const toggleOpenToWork = useMileHuntStore((s) => s.toggleOpenToWork);
   const openJobDrawer = useMileHuntStore((s) => s.openJobDrawer);
+  const showToast = useMileHuntStore((s) => s.showToast);
 
   useEffect(() => {
     if (open) {
@@ -46,21 +48,36 @@ export function CommandPaletteModal() {
     {
       label: 'Go to Saved Jobs',
       icon: Bookmark,
-      run: () => navigate('/saved'),
+      run: () => {
+        if (!isAuthenticated) {
+          showToast('Please log in to view your saved jobs', 'error');
+          navigate('/login');
+          return;
+        }
+        navigate('/saved');
+      },
     },
     {
       label: 'Go to My Applications',
       icon: Send,
-      run: () => navigate('/applications'),
-    },
-    {
-      label: 'Switch to Recruiter Mode',
-      icon: ShieldCheck,
       run: () => {
-        setMode('recruiter');
-        navigate('/recruiter');
+        if (!isAuthenticated) {
+          showToast('Please log in to view your applications', 'error');
+          navigate('/login');
+          return;
+        }
+        navigate('/applications');
       },
     },
+    ...(isAuthenticated && user?.role === 'recruiter'
+      ? [
+          {
+            label: 'Go to Recruiter Command Center',
+            icon: ShieldCheck,
+            run: () => navigate('/recruiter'),
+          },
+        ]
+      : []),
     {
       label: 'Open Plans & Pricing',
       icon: Sparkles,
